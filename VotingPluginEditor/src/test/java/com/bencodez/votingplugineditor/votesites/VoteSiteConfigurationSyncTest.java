@@ -1,23 +1,25 @@
 package com.bencodez.votingplugineditor.votesites;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.Assert.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.Test;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 
 import com.bencodez.votingplugineditor.files.VoteSitesConfig;
 
-class VoteSiteConfigurationSyncTest {
-	@TempDir
-	Path directory;
+public class VoteSiteConfigurationSyncTest {
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 
 	@Test
-	void rejectedVoteRewardRoundTripsAlongsideLegacyDelayAndUnknownValues() throws Exception {
+	public void rejectedVoteRewardRoundTripsAlongsideLegacyDelayAndUnknownValues() throws Exception {
+		Path directory = temporary.getRoot().toPath();
 		Path file = directory.resolve("VoteSites.yml");
 		String longKey = "x".repeat(140);
 		Files.writeString(file, String.join("\n",

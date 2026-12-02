@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -30,6 +31,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 
 import com.bencodez.votingplugineditor.VotingPluginEditor;
 import com.bencodez.votingplugineditor.api.edit.add.AddRemoveEditor;
@@ -161,7 +163,7 @@ public class BackEndServerEditor {
 
 		gbc.gridy++;
 		JButton editRewardFilesButton = new JButton("Edit Reward Files");
-		editRewardFilesButton.addActionListener(e -> openRewardFileEditor());
+		editRewardFilesButton.addActionListener(e -> openForVersion(BackEndServerEditor::openRewardFileEditor));
 		frame.add(editRewardFilesButton, gbc);
 
 		gbc.gridy++;
@@ -451,7 +453,66 @@ public class BackEndServerEditor {
 		sftpPasswordField.setVisible(isSFTP);
 	}
 
+	private static void openForVersion(Runnable editor) {
+		String directory = directoryPath;
+		if (directory == null) {
+			JOptionPane.showMessageDialog(null, "Please select a directory.");
+			return;
+		}
+		SFTPSettings settings = getSFTPSettingsFromFields();
+		new SwingWorker<VotingPluginVersion, Void>() {
+			@Override
+			protected VotingPluginVersion doInBackground() {
+				return VotingPluginVersion.detect(directory, settings);
+			}
+
+			@Override
+			protected void done() {
+				if (!directory.equals(directoryPath) || !sameTarget(settings, getSFTPSettingsFromFields())) {
+					return;
+				}
+				VotingPluginVersion version;
+				try {
+					version = get();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return;
+				} catch (java.util.concurrent.ExecutionException e) {
+					version = VotingPluginVersion.UNKNOWN;
+				}
+				if (version == VotingPluginVersion.UNSUPPORTED) {
+					JOptionPane.showMessageDialog(null, "This Editor supports VotingPlugin 7.2 only.");
+					return;
+				}
+				boolean confirmed72 = false;
+				if (version == VotingPluginVersion.UNKNOWN) {
+					String[] choices = { "VotingPlugin 7.2", "Cancel" };
+					Object choice = JOptionPane.showInputDialog(null,
+							"The VotingPlugin version could not be determined from serverdata.yml. Select your version to edit.",
+							"VotingPlugin Version", JOptionPane.QUESTION_MESSAGE, null, choices, choices[1]);
+					confirmed72 = choices[0].equals(choice);
+				}
+				if (version.allowsEditing(confirmed72)) {
+					editor.run();
+				}
+			}
+		}.execute();
+	}
+
+	private static boolean sameTarget(SFTPSettings first, SFTPSettings second) {
+		return first.isEnabled() == second.isEnabled() && (!first.isEnabled()
+				|| (first.getPort() == second.getPort() && Objects.equals(first.getHost(), second.getHost())
+						&& Objects.equals(first.getUser(), second.getUser())
+						&& Objects.equals(first.getPassword(), second.getPassword())));
+	}
+
 	private static void openSpecificFileEditor(String fileName) {
+		if (HANDLER_CLASSES.containsKey(fileName)) {
+			openForVersion(() -> openSupportedFileEditor(fileName));
+		}
+	}
+
+	private static void openSupportedFileEditor(String fileName) {
 		if (directoryPath != null) {
 			SFTPSettings settings = getSFTPSettingsFromFields();
 			if ("SFTP".equals(storageTypeDropdown.getSelectedItem())) {

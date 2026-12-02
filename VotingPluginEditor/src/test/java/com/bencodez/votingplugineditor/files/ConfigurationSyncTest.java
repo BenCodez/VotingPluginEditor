@@ -1,6 +1,6 @@
 package com.bencodez.votingplugineditor.files;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.Assert.*;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -15,15 +15,17 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.Test;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 
-class ConfigurationSyncTest {
-	@TempDir
-	Path directory;
+public class ConfigurationSyncTest {
+	@Rule
+	public TemporaryFolder temporary = new TemporaryFolder();
 
 	@Test
-	void voteCommandEditsKeepTheLabelAStringAndLeaveDefaultsAbsent() throws Exception {
+	public void voteCommandEditsKeepTheLabelAStringAndLeaveDefaultsAbsent() throws Exception {
+		Path directory = temporary.getRoot().toPath();
 		Path file = directory.resolve("Config.yml");
 		String legacy = "UseVoteGUIMainCommand: true\nFutureOption:\n  Mode: 'off'\n  Entries: []\n";
 		Files.writeString(file, legacy);
@@ -75,7 +77,8 @@ class ConfigurationSyncTest {
 	}
 
 	@Test
-	void votePartyReadsLegacyRemindersAndWritesCurrentTypedFieldsOnEdit() throws Exception {
+	public void votePartyReadsLegacyRemindersAndWritesCurrentTypedFieldsOnEdit() throws Exception {
+		Path directory = temporary.getRoot().toPath();
 		Path file = directory.resolve("SpecialRewards.yml");
 		String legacy = String.join("\n",
 				"VoteParty:",
