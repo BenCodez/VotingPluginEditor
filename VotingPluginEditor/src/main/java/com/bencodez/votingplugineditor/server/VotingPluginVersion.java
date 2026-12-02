@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Map;
@@ -17,6 +18,7 @@ import com.bencodez.votingplugineditor.api.sftp.SFTPConnection;
 import com.bencodez.votingplugineditor.api.sftp.SFTPSettings;
 
 import net.schmizz.sshj.SSHClient;
+import net.schmizz.sshj.sftp.FileMode;
 import net.schmizz.sshj.sftp.OpenMode;
 import net.schmizz.sshj.sftp.RemoteFile;
 import net.schmizz.sshj.sftp.SFTPClient;
@@ -24,22 +26,32 @@ import net.schmizz.sshj.sftp.SFTPClient;
 enum VotingPluginVersion {
 	RELEASE_72, SNAPSHOT_72, UNSUPPORTED, UNKNOWN;
 
-	private static final String SERVER_DATA = "serverdata.yml";
+	private static final String SERVER_DATA = "ServerData.yml";
 	private static final int MAX_BYTES = 4 * 1024 * 1024;
+
+	private static final int SFTP_TIMEOUT_MS = 5000;
 
 	static VotingPluginVersion detect(String directory, SFTPSettings settings) {
 		try {
 			if (settings.isEnabled()) {
 				String path = directory.endsWith("/") ? directory + SERVER_DATA : directory + "/" + SERVER_DATA;
 				try (SSHClient ssh = SFTPConnection.createSession(settings.getHost(), settings.getPort(),
-						settings.getUser(), settings.getPassword());
-						SFTPClient sftp = ssh.newSFTPClient();
-						RemoteFile file = sftp.open(path, EnumSet.of(OpenMode.READ));
-						InputStream stream = file.new RemoteFileInputStream()) {
-					return read(stream);
+						settings.getUser(), settings.getPassword(), SFTP_TIMEOUT_MS);
+						SFTPClient sftp = ssh.newSFTPClient()) {
+					if (sftp.lstat(path).getType() != FileMode.Type.REGULAR) {
+						return UNKNOWN;
+					}
+					try (RemoteFile file = sftp.open(path, EnumSet.of(OpenMode.READ));
+							InputStream stream = file.new RemoteFileInputStream()) {
+						return read(stream);
+					}
 				}
 			}
-			try (InputStream stream = Files.newInputStream(Path.of(directory, SERVER_DATA))) {
+			Path path = Path.of(directory, SERVER_DATA);
+			if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+				return UNKNOWN;
+			}
+			try (InputStream stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
 				return read(stream);
 			}
 		} catch (IOException e) {

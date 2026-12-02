@@ -57,7 +57,7 @@ public class ConfigConfig extends YmlConfigHandler {
 
 		JPanel mainPanel = createMainEditorPanel();
 		tabbedPane.addTab("Main Settings", new JScrollPane(mainPanel));
-		tabbedPane.addTab("VotingPlugin 7.2+", createVersion72Panel());
+		tabbedPane.addTab("VotingPlugin 7.2", createVersion72Panel());
 
 		JPanel voteRemindingPanel = createVoteRemindersPanel();
 		tabbedPane.addTab("Vote Reminders", voteRemindingPanel);

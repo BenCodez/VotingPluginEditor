@@ -26,12 +26,14 @@ public class VotingPluginVersionTest {
 		SFTPSettings local = new SFTPSettings(false, "", 0, "", "");
 		assertEquals(VotingPluginVersion.UNKNOWN, VotingPluginVersion.detect(directory.toString(), local));
 
-		Path file = directory.resolve("serverdata.yml");
+		Path file = directory.resolve("ServerData.yml");
 		byte[] original = ("PluginVersions:\n  VotingPlugin: 7.2-SNAPSHOT\n"
 				+ "UnknownData:\n  Values: [0, 'yes', true]\n").getBytes(StandardCharsets.UTF_8);
 		Files.write(file, original);
 		assertEquals(VotingPluginVersion.SNAPSHOT_72, VotingPluginVersion.detect(directory.toString(), local));
 		assertArrayEquals(original, Files.readAllBytes(file));
+		Files.writeString(file, "PluginVersions: {VotingPlugin: 7.1.1}");
+		assertEquals(VotingPluginVersion.UNSUPPORTED, VotingPluginVersion.detect(directory.toString(), local));
 	}
 
 	@Test

@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -270,18 +271,17 @@ public class BackEndServerEditor {
 		}
 	}
 
-	private static void openRewardFileEditor() {
+	private static void openRewardFileEditor(String directory, SFTPSettings settings) {
 		JFrame rewardFrame = new JFrame("Edit Reward Files");
 		rewardFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
 		// Determine if we are in SFTP mode.
-		boolean isSFTP = "SFTP".equals(storageTypeDropdown.getSelectedItem());
-		SFTPSettings settings = getSFTPSettingsFromFields();
+		boolean isSFTP = settings.isEnabled();
 		final ArrayList<String> rewardFiles = new ArrayList<>();
 
 		if (isSFTP) {
 			// In SFTP mode, list remote files in the "Rewards" folder.
-			String remoteRewardsDir = directoryPath + "/Rewards";
+			String remoteRewardsDir = directory + "/Rewards";
 			try {
 				rewardFiles.addAll(ServerEditorUtils.listRemoteYmlFiles(remoteRewardsDir, settings));
 			} catch (Exception e) {
@@ -290,7 +290,7 @@ public class BackEndServerEditor {
 			}
 		} else {
 			// Local mode: list files from local Rewards folder.
-			File rewardsFolder = new File(directoryPath, "Rewards");
+			File rewardsFolder = new File(directory, "Rewards");
 			if (rewardsFolder.exists() && rewardsFolder.isDirectory()) {
 				String[] excludedFiles = { "ExampleBasic", "ExampleAdvanced" };
 				for (File file : rewardsFolder.listFiles()) {
@@ -316,27 +316,27 @@ public class BackEndServerEditor {
 			public void onItemSelect(String name) {
 				if (isSFTP) {
 					// Download the remote file to a temporary file then open the editor.
-					String remoteFilePath = directoryPath + "/Rewards/" + name;
+					String remoteFilePath = directory + "/Rewards/" + name;
 					try {
 						File tempFile = File.createTempFile(name, ".tmp");
 						tempFile.deleteOnExit();
 						downloadRemoteFile(remoteFilePath, tempFile, settings);
 						// Pass the temp file's path to your editor.
-						new RewardFilesConfig(tempFile.getAbsolutePath(), name, directoryPath, settings);
+						new RewardFilesConfig(tempFile.getAbsolutePath(), name, directory, settings);
 					} catch (Exception e) {
 						e.printStackTrace();
 						JOptionPane.showMessageDialog(rewardFrame, "Failed to open remote reward file: " + name);
 					}
 				} else {
-					new RewardFilesConfig(new File(directoryPath + File.separator + "Rewards" + File.separator + name)
-							.getAbsolutePath(), name, directoryPath, settings);
+					new RewardFilesConfig(new File(directory + File.separator + "Rewards" + File.separator + name)
+							.getAbsolutePath(), name, directory, settings);
 				}
 			}
 
 			@Override
 			public void onItemAdd(String name) {
 				if (isSFTP) {
-					String remoteRewardsDir = directoryPath + "/Rewards";
+					String remoteRewardsDir = directory + "/Rewards";
 					String remoteFile = remoteRewardsDir + "/" + name;
 					try (SSHClient sshClient = new SSHClient()) {
 						sshClient.addHostKeyVerifier(new PromiscuousVerifier());
@@ -363,7 +363,7 @@ public class BackEndServerEditor {
 					}
 				} else {
 					try {
-						File newFile = new File(directoryPath + File.separator + "Rewards" + File.separator + name);
+						File newFile = new File(directory + File.separator + "Rewards" + File.separator + name);
 						if (newFile.createNewFile()) {
 							rewardFiles.add(name);
 							JOptionPane.showMessageDialog(rewardFrame, "Reward file added: " + name);
@@ -376,7 +376,7 @@ public class BackEndServerEditor {
 					}
 				}
 				rewardFrame.dispose();
-				openRewardFileEditor();
+				openRewardFileEditor(directory, settings);
 			}
 
 			@Override
@@ -387,7 +387,7 @@ public class BackEndServerEditor {
 
 				if (confirmation == JOptionPane.YES_OPTION) {
 					if (isSFTP) {
-						String remoteFile = directoryPath + "/Rewards/" + name;
+						String remoteFile = directory + "/Rewards/" + name;
 						try (SSHClient sshClient = new SSHClient()) {
 							sshClient.addHostKeyVerifier(new PromiscuousVerifier());
 							sshClient.connect(settings.getHost(), settings.getPort());
@@ -404,7 +404,7 @@ public class BackEndServerEditor {
 						}
 					} else {
 						File fileToRemove = new File(
-								directoryPath + File.separator + "Rewards" + File.separator + name);
+								directory + File.separator + "Rewards" + File.separator + name);
 						if (fileToRemove.delete()) {
 							rewardFiles.remove(name);
 							JOptionPane.showMessageDialog(rewardFrame, "Reward file removed: " + name);
@@ -414,7 +414,7 @@ public class BackEndServerEditor {
 					}
 				}
 				rewardFrame.dispose();
-				openRewardFileEditor();
+				openRewardFileEditor(directory, settings);
 			}
 		};
 
@@ -453,7 +453,7 @@ public class BackEndServerEditor {
 		sftpPasswordField.setVisible(isSFTP);
 	}
 
-	private static void openForVersion(Runnable editor) {
+	private static void openForVersion(BiConsumer<String, SFTPSettings> editor) {
 		String directory = directoryPath;
 		if (directory == null) {
 			JOptionPane.showMessageDialog(null, "Please select a directory.");
@@ -488,12 +488,12 @@ public class BackEndServerEditor {
 				if (version == VotingPluginVersion.UNKNOWN) {
 					String[] choices = { "VotingPlugin 7.2", "Cancel" };
 					Object choice = JOptionPane.showInputDialog(null,
-							"The VotingPlugin version could not be determined from serverdata.yml. Select your version to edit.",
+							"The VotingPlugin version could not be determined from ServerData.yml. Select your version to edit.",
 							"VotingPlugin Version", JOptionPane.QUESTION_MESSAGE, null, choices, choices[1]);
 					confirmed72 = choices[0].equals(choice);
 				}
 				if (version.allowsEditing(confirmed72)) {
-					editor.run();
+					editor.accept(directory, settings);
 				}
 			}
 		}.execute();
@@ -508,22 +508,21 @@ public class BackEndServerEditor {
 
 	private static void openSpecificFileEditor(String fileName) {
 		if (HANDLER_CLASSES.containsKey(fileName)) {
-			openForVersion(() -> openSupportedFileEditor(fileName));
+			openForVersion((directory, settings) -> openSupportedFileEditor(fileName, directory, settings));
 		}
 	}
 
-	private static void openSupportedFileEditor(String fileName) {
-		if (directoryPath != null) {
-			SFTPSettings settings = getSFTPSettingsFromFields();
-			if ("SFTP".equals(storageTypeDropdown.getSelectedItem())) {
-				String remoteFilePath = directoryPath + "/" + fileName;
+	private static void openSupportedFileEditor(String fileName, String directory, SFTPSettings settings) {
+		if (directory != null) {
+			if (settings.isEnabled()) {
+				String remoteFilePath = directory + "/" + fileName;
 				try {
 					File tempFile = File.createTempFile(fileName, ".tmp");
 					tempFile.deleteOnExit();
 					downloadRemoteFile(remoteFilePath, tempFile, settings);
 					YmlConfigHandler handler = HANDLER_CLASSES.get(fileName)
 							.getDeclaredConstructor(String.class, String.class, SFTPSettings.class)
-							.newInstance(tempFile.getAbsolutePath(), directoryPath, settings);
+							.newInstance(tempFile.getAbsolutePath(), directory, settings);
 					handler.openEditorGUI();
 					// After editing, you could call uploadRemoteFile(tempFile, remoteFilePath,
 					// settings)
@@ -532,11 +531,11 @@ public class BackEndServerEditor {
 					JOptionPane.showMessageDialog(null, "Failed to open remote " + fileName);
 				}
 			} else {
-				String filePath = directoryPath + File.separator + fileName;
+				String filePath = directory + File.separator + fileName;
 				try {
 					YmlConfigHandler handler = HANDLER_CLASSES.get(fileName)
 							.getDeclaredConstructor(String.class, String.class, SFTPSettings.class)
-							.newInstance(filePath, directoryPath, settings);
+							.newInstance(filePath, directory, settings);
 					handler.openEditorGUI();
 				} catch (Exception e) {
 					e.printStackTrace();
