@@ -96,7 +96,60 @@ enum VotingPluginVersion {
 		return UNKNOWN;
 	}
 
-	boolean allowsEditing(boolean confirmed72) {
-		return this == RELEASE_72 || this == SNAPSHOT_72 || (this == UNKNOWN && confirmed72);
+	enum Selection {
+		VERSION_72("VotingPlugin 7.2"),
+		OTHER_VERSION("Another VotingPlugin version"),
+		LATEST("I don't know — use latest supported (7.2)"),
+		CANCEL("Cancel");
+
+		private final String label;
+
+		Selection(String label) {
+			this.label = label;
+		}
+
+		@Override
+		public String toString() {
+			return label;
+		}
+	}
+
+	enum SchemaChoice {
+		DETECTED_RELEASE("Detected VotingPlugin 7.2 release", true),
+		DETECTED_SNAPSHOT("Detected VotingPlugin 7.2 snapshot", true),
+		SELECTED_72("Selected VotingPlugin 7.2", true),
+		LATEST_DEFAULT("Version unknown — using latest supported schema (7.2)", true),
+		UNSUPPORTED("This Editor supports VotingPlugin 7.2 only.", false),
+		CANCELLED("Version selection cancelled", false);
+
+		final String description;
+		final boolean canEdit;
+
+		SchemaChoice(String description, boolean canEdit) {
+			this.description = description;
+			this.canEdit = canEdit;
+		}
+	}
+
+	SchemaChoice chooseSchema(Selection selection) {
+		switch (this) {
+		case RELEASE_72:
+			return SchemaChoice.DETECTED_RELEASE;
+		case SNAPSHOT_72:
+			return SchemaChoice.DETECTED_SNAPSHOT;
+		case UNSUPPORTED:
+			return SchemaChoice.UNSUPPORTED;
+		default:
+			if (selection == Selection.VERSION_72) {
+				return SchemaChoice.SELECTED_72;
+			}
+			if (selection == Selection.LATEST) {
+				return SchemaChoice.LATEST_DEFAULT;
+			}
+			if (selection == Selection.OTHER_VERSION) {
+				return SchemaChoice.UNSUPPORTED;
+			}
+			return SchemaChoice.CANCELLED;
+		}
 	}
 }

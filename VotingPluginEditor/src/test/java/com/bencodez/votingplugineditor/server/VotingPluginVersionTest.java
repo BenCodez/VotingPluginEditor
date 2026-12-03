@@ -15,6 +15,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import com.bencodez.votingplugineditor.api.sftp.SFTPSettings;
+import com.bencodez.votingplugineditor.server.VotingPluginVersion.SchemaChoice;
+import com.bencodez.votingplugineditor.server.VotingPluginVersion.Selection;
 
 public class VotingPluginVersionTest {
 	@Rule
@@ -53,12 +55,18 @@ public class VotingPluginVersionTest {
 	}
 
 	@Test
-	public void requiresAnExplicitChoiceOnlyForUnknownVersions() {
-		assertTrue(VotingPluginVersion.SNAPSHOT_72.allowsEditing(false));
-		assertTrue(VotingPluginVersion.RELEASE_72.allowsEditing(false));
-		assertFalse(VotingPluginVersion.UNSUPPORTED.allowsEditing(true));
-		assertFalse(VotingPluginVersion.UNKNOWN.allowsEditing(false));
-		assertTrue(VotingPluginVersion.UNKNOWN.allowsEditing(true));
+	public void selectsTheLatestSchemaWhenTheUserDoesNotKnowTheVersion() {
+		assertEquals(SchemaChoice.DETECTED_SNAPSHOT, VotingPluginVersion.SNAPSHOT_72.chooseSchema(null));
+		assertEquals(SchemaChoice.DETECTED_RELEASE, VotingPluginVersion.RELEASE_72.chooseSchema(null));
+		assertEquals(SchemaChoice.UNSUPPORTED, VotingPluginVersion.UNSUPPORTED.chooseSchema(Selection.LATEST));
+		assertEquals(SchemaChoice.SELECTED_72, VotingPluginVersion.UNKNOWN.chooseSchema(Selection.VERSION_72));
+		assertEquals(SchemaChoice.LATEST_DEFAULT, VotingPluginVersion.UNKNOWN.chooseSchema(Selection.LATEST));
+		assertEquals(SchemaChoice.UNSUPPORTED, VotingPluginVersion.UNKNOWN.chooseSchema(Selection.OTHER_VERSION));
+		assertEquals(SchemaChoice.CANCELLED, VotingPluginVersion.UNKNOWN.chooseSchema(Selection.CANCEL));
+		assertEquals(SchemaChoice.CANCELLED, VotingPluginVersion.UNKNOWN.chooseSchema(null));
+		assertTrue(SchemaChoice.LATEST_DEFAULT.canEdit);
+		assertFalse(SchemaChoice.UNSUPPORTED.canEdit);
+		assertFalse(SchemaChoice.CANCELLED.canEdit);
 	}
 
 	private static VotingPluginVersion parse(String contents) throws Exception {

@@ -55,6 +55,7 @@ import net.schmizz.sshj.transport.verification.PromiscuousVerifier;
 public class BackEndServerEditor {
 
 	private static JComboBox<String> fileDropdown;
+	private static JLabel versionStatus;
 	public static String directoryPath;
 	private static final Map<String, Class<? extends YmlConfigHandler>> HANDLER_CLASSES = new HashMap<>();
 	private static final String PREF_DIRECTORY = "votingPluginDirectory";
@@ -156,6 +157,11 @@ public class BackEndServerEditor {
 		JLabel secondLine = new JLabel("Ensure you have a backup before editing files.");
 		secondLine.setHorizontalAlignment(SwingConstants.CENTER);
 		frame.add(secondLine, gbc);
+
+		gbc.gridy++;
+		versionStatus = new JLabel("VotingPlugin version checked when opening an editor");
+		versionStatus.setHorizontalAlignment(SwingConstants.CENTER);
+		frame.add(versionStatus, gbc);
 
 		gbc.gridy++;
 		JButton editVoteSitesButton = new JButton("Edit VoteSites (Opens VoteSites.yml)");
@@ -480,19 +486,19 @@ public class BackEndServerEditor {
 				} catch (java.util.concurrent.ExecutionException e) {
 					version = VotingPluginVersion.UNKNOWN;
 				}
-				if (version == VotingPluginVersion.UNSUPPORTED) {
-					JOptionPane.showMessageDialog(null, "This Editor supports VotingPlugin 7.2 only.");
-					return;
-				}
-				boolean confirmed72 = false;
+				VotingPluginVersion.Selection selection = null;
 				if (version == VotingPluginVersion.UNKNOWN) {
-					String[] choices = { "VotingPlugin 7.2", "Cancel" };
-					Object choice = JOptionPane.showInputDialog(null,
-							"The VotingPlugin version could not be determined from ServerData.yml. Select your version to edit.",
-							"VotingPlugin Version", JOptionPane.QUESTION_MESSAGE, null, choices, choices[1]);
-					confirmed72 = choices[0].equals(choice);
+					selection = (VotingPluginVersion.Selection) JOptionPane.showInputDialog(null,
+							"ServerData.yml did not identify the VotingPlugin version. Which version do you use?",
+							"VotingPlugin Version", JOptionPane.QUESTION_MESSAGE, null,
+							VotingPluginVersion.Selection.values(), VotingPluginVersion.Selection.LATEST);
 				}
-				if (version.allowsEditing(confirmed72)) {
+				VotingPluginVersion.SchemaChoice schema = version.chooseSchema(selection);
+				versionStatus.setText("Last version check — " + schema.description);
+				if (schema == VotingPluginVersion.SchemaChoice.UNSUPPORTED) {
+					JOptionPane.showMessageDialog(null, schema.description);
+				}
+				if (schema.canEdit) {
 					editor.accept(directory, settings);
 				}
 			}
