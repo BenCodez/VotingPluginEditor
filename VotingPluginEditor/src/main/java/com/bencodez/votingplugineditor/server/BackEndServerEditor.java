@@ -494,7 +494,7 @@ public class BackEndServerEditor {
 							VotingPluginVersion.Selection.values(), VotingPluginVersion.Selection.LATEST);
 				}
 				VotingPluginVersion.SchemaChoice schema = version.chooseSchema(selection);
-				versionStatus.setText("Last version check — " + schema.description);
+				versionStatus.setText(schema.description);
 				if (schema == VotingPluginVersion.SchemaChoice.UNSUPPORTED) {
 					JOptionPane.showMessageDialog(null, schema.description);
 				}

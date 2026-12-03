@@ -118,7 +118,7 @@ enum VotingPluginVersion {
 		DETECTED_RELEASE("Detected VotingPlugin 7.2 release", true),
 		DETECTED_SNAPSHOT("Detected VotingPlugin 7.2 snapshot", true),
 		SELECTED_72("Selected VotingPlugin 7.2", true),
-		LATEST_DEFAULT("Version unknown — using latest supported schema (7.2)", true),
+		LATEST_DEFAULT("Using 7.2 (version unknown)", true),
 		UNSUPPORTED("This Editor supports VotingPlugin 7.2 only.", false),
 		CANCELLED("Version selection cancelled", false);
 
